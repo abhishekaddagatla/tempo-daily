@@ -7,6 +7,10 @@ import { ClickTrack } from './click';
 import { isHelpOpen, maybeShowHelp, openHelp } from './help';
 
 const TIER_LABEL = ['Staple', 'Tricky pulse', 'Curveball'] as const;
+/** How much each tier counts toward the day's total (keep in sync with the rules in help.ts). */
+const TIER_WEIGHT = [1, 1.5, 2] as const;
+/** Steadiness levels, worst → best; each covers an equal slice of the steadiness bar. */
+const STEADY_LEVELS = ['Erratic', 'Shaky', 'Fair', 'Steady', 'Locked'] as const;
 
 const day = dayNumber();
 const slate = slateForDay(day);
@@ -33,10 +37,12 @@ function scoreFor(i: number): TempoScore | null {
 }
 
 function dayResult(): DayResult {
-  const scores = [0, 1, 2].map(scoreFor).filter((s): s is TempoScore => s !== null);
+  const scores = [0, 1, 2].map(scoreFor);
+  const totalWeight = TIER_WEIGHT.reduce((a, w) => a + w, 0);
   return {
-    known: scores.length,
-    accuracy: scores.length ? Math.round(scores.reduce((a, s) => a + s.accuracy, 0) / scores.length) : null,
+    known: scores.filter(Boolean).length,
+    // Overall = tier-weighted average of all three songs; a skipped song counts as 0.
+    accuracy: Math.round(scores.reduce((a, s, i) => a + (s?.accuracy ?? 0) * TIER_WEIGHT[i], 0) / totalWeight),
   };
 }
 
@@ -95,7 +101,19 @@ function next() {
   render();
 }
 
-async function share() {
+let toastTimer: ReturnType<typeof setTimeout> | undefined;
+
+function showToast(message: string) {
+  toast = message;
+  render();
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    toast = '';
+    render();
+  }, 1800);
+}
+
+async function copyResults() {
   const text = shareText();
   try {
     await navigator.clipboard.writeText(text);
@@ -107,28 +125,33 @@ async function share() {
     document.execCommand('copy');
     ta.remove();
   }
-  toast = 'Results copied';
-  render();
-  setTimeout(() => {
-    toast = '';
-    render();
-  }, 1800);
+  showToast('Copied to clipboard');
 }
 
+/** Opens the native share sheet (iOS/Android/Safari) when available; otherwise copies. */
+async function shareResults() {
+  const text = shareText();
+  if (!navigator.share) return copyResults();
+  try {
+    await navigator.share({ text });
+  } catch (err) {
+    // AbortError = the player closed the sheet; anything else, fall back to copying.
+    if ((err as DOMException)?.name !== 'AbortError') await copyResults();
+  }
+}
+
+type Band = 'good' | 'mid' | 'low';
+const band = (accuracy: number): Band => (accuracy >= 90 ? 'good' : accuracy >= 60 ? 'mid' : 'low');
+const BAND_EMOJI: Record<Band, string> = { good: '🟩', mid: '🟨', low: '🟥' };
+
 function shareText(): string {
-  const r = dayResult();
-  const lines = [`TEMPO DAILY #${day} 🥁`, `${r.accuracy ?? '—'}${r.accuracy !== null ? '%' : ''} accuracy · ${r.known}/3 known`];
+  const lines = [`TEMPO DAILY #${day} 🥁`];
   state.songs.forEach((s, i) => {
     const sc = scoreFor(i);
-    if (s.status === 'skipped' || !sc) {
-      lines.push(`⬜ ${TIER_LABEL[i]} —`);
-    } else {
-      const sq = sc.accuracy >= 90 ? '🟩' : sc.accuracy >= 60 ? '🟨' : '🟥';
-      const oct = sc.octave === 1 ? '' : sc.octave === 0.5 ? ' (½×)' : ' (2×)';
-      lines.push(`${sq} ${TIER_LABEL[i]} ${fmtDelta(sc.delta)}${oct}`);
-    }
+    if (s.status === 'skipped' || !sc) lines.push('⬜ —');
+    else lines.push(`${BAND_EMOJI[band(sc.accuracy)]} ${sc.accuracy}%`);
   });
-  lines.push(location.origin);
+  lines.push(`Total: ${dayResult().accuracy}%`, location.origin);
   return lines.join('\n');
 }
 
@@ -143,7 +166,7 @@ function chip(i: number): string {
   const s = state.songs[i];
   const sc = scoreFor(i);
   const mark = s.status === 'skipped' ? '—' : sc ? `${sc.accuracy}%` : `${i + 1}`;
-  return `<button class="chip ${s.status} ${i === active ? 'current' : ''}" data-select="${i}">
+  return `<button class="chip ${s.status} ${sc ? band(sc.accuracy) : ''} ${i === active ? 'current' : ''}" data-select="${i}">
     <span class="chip-mark">${mark}</span>
     <span class="chip-label">${TIER_LABEL[i]}</span>
   </button>`;
@@ -165,7 +188,7 @@ function tapPanel(song: Song, i: number): string {
     <div class="meter">
       <div class="meter-row"><span id="m-count">0 taps</span><span id="m-usable">0 / ${MIN_INTERVALS} steady beats</span></div>
       <div class="bar"><div id="m-steady" class="bar-fill"></div></div>
-      <div class="meter-row small"><span>Steadiness</span><span id="m-steady-label">—</span></div>
+      <div class="levels" id="m-levels" aria-label="Steadiness">${STEADY_LEVELS.map((l, i) => `<span data-level="${i}">${l}</span>`).join('')}</div>
     </div>
     <div class="actions">
       <button class="btn primary" id="lock" disabled>Lock in <kbd>↵</kbd></button>
@@ -223,7 +246,7 @@ function summaryPanel(): string {
       const right =
         s.status === 'skipped' || !sc
           ? `<span class="muted">— · ${song.bpm}</span>`
-          : `<span>${sc.accuracy}% · ${fmtDelta(sc.delta)}${sc.octave === 1 ? '' : sc.octave === 0.5 ? ' ½×' : ' 2×'}</span>`;
+          : `<span><i class="band ${band(sc.accuracy)}"></i>${sc.accuracy}% · ${fmtDelta(sc.delta)}${sc.octave === 1 ? '' : sc.octave === 0.5 ? ' ½×' : ' 2×'}</span>`;
       return `<button class="row" data-select="${i}"><span><strong>${esc(song.title)}</strong> <span class="muted">${esc(song.artist)}</span></span>${right}</button>`;
     })
     .join('');
@@ -232,7 +255,12 @@ function summaryPanel(): string {
     <div class="big">${r.accuracy ?? '—'}${r.accuracy !== null ? '<small>%</small>' : ''}</div>
     <div class="rating">${r.known}/3 songs known</div>
     <div class="rows">${rows}</div>
-    <button class="btn primary wide" id="share">Copy results</button>
+    <div class="share-row">
+      <button class="btn primary" id="share">Share</button>
+      <button class="btn icon" id="copy" aria-label="Copy results" title="Copy results">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg>
+      </button>
+    </div>
     <div class="stats">
       <div><strong>${stats.played}</strong><span>Played</span></div>
       <div><strong>${stats.streak}</strong><span>Streak</span></div>
@@ -252,7 +280,7 @@ function fmtCountdown(): string {
 }
 
 function render() {
-  const dateStr = dateForDay(day).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+  const dateStr = dateForDay(day).toLocaleDateString(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' });
   let main: string;
   if (active === -1 || (allDone() && active === -1)) main = summaryPanel();
   else if (state.songs[active].status === 'pending') main = tapPanel(slate[active], active);
@@ -288,7 +316,11 @@ function updateMeter() {
   const pct = a.usable >= 2 ? Math.round(a.steadiness * 100) : 0;
   const fill = document.getElementById('m-steady');
   if (fill) fill.style.width = `${pct}%`;
-  set('m-steady-label', a.usable >= 2 ? (pct >= 80 ? 'Steady' : pct >= 50 ? 'Wobbly' : 'Uneven') : '—');
+  // Light the level whose fifth of the bar the fill currently ends in.
+  const level = a.usable >= 2 ? Math.min(STEADY_LEVELS.length - 1, Math.floor(pct / (100 / STEADY_LEVELS.length))) : -1;
+  document.querySelectorAll<HTMLElement>('#m-levels [data-level]').forEach((el) => {
+    el.classList.toggle('on', Number(el.dataset.level) === level);
+  });
   const lock = document.getElementById('lock') as HTMLButtonElement | null;
   if (lock) lock.disabled = !a.ready;
 }
@@ -307,7 +339,8 @@ function bind() {
   document.getElementById('reset')?.addEventListener('click', resetTaps);
   document.getElementById('skip')?.addEventListener('click', skip);
   document.getElementById('next')?.addEventListener('click', next);
-  document.getElementById('share')?.addEventListener('click', share);
+  document.getElementById('share')?.addEventListener('click', shareResults);
+  document.getElementById('copy')?.addEventListener('click', copyResults);
   document.getElementById('help')?.addEventListener('click', () => {
     click.stop();
     openHelp(render);

@@ -23,7 +23,13 @@ export interface ScheduledSong {
 const schedule = SCHEDULE as Record<string, ScheduledSong[]>;
 
 /** Optional hand-curated slates keyed by day number (catalog ids); used if the schedule has no entry. */
-export const CURATED: Record<number, [string, string, string]> = {};
+export const CURATED: Record<number, [string, string, string]> = {
+  // Frozen when the catalog grew from 16 to 60+ songs per tier (which reshuffles the rotation),
+  // so slates players may already have seen stay the same.
+  1: ['uptown-funk', 'beat-it', 'teardrop'],
+  2: ['shape-of-you', 'umbrella', 'electric-feel'],
+  3: ['under-pressure', 'blinding-lights', 'hotel-california'],
+};
 
 function localDayIndex(now: Date): number {
   return Math.round((Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) - EPOCH_UTC) / DAY_MS);

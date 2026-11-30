@@ -210,7 +210,8 @@ function body(): string {
       <li><strong>3 songs a day</strong> — a staple, a trickier groove, and a curveball. Same slate for everyone.</li>
       <li><strong>Tap the beat</strong> with click, touch or <kbd>Space</kbd>. Keep going until <em>Lock in</em> lights up. Your first couple of taps are a warm-up and don't count.</li>
       <li><strong>Half or double speed is fine.</strong> Tapping every other beat, or twice per beat, still scores.</li>
-      <li><strong>Don't know a song?</strong> Hit <em>Don't know it</em> — skips never hurt your accuracy.</li>
+      <li><strong>Don't know a song?</strong> Hit <em>Don't know it</em>. A skip scores 0 for that song.</li>
+      <li><strong>Harder songs count more.</strong> Your total weights the staple 1×, the trickier groove 1.5× and the curveball 2×.</li>
       <li>After each song you'll see the <strong>real BPM</strong>, then share your results.</li>
     </ul>`;
 }

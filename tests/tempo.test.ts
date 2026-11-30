@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { analyzeTaps, scoreTempo, usableIntervals } from '../src/tempo';
-import { dateKey, dayNumber, msUntilRollover, slateForDay } from '../src/daily';
+import { CURATED, dateKey, dayNumber, msUntilRollover, slateForDay } from '../src/daily';
 import { CATALOG } from '../src/catalog';
 import { computeStats } from '../src/storage';
 
@@ -88,13 +88,36 @@ describe('daily slate', () => {
   });
 
   it('does not repeat a song within a tier cycle', () => {
-    const tier1 = CATALOG.filter((s) => s.tier === 1).length;
-    const ids = Array.from({ length: tier1 }, (_, i) => slateForDay(i + 1)[0].id);
-    expect(new Set(ids).size).toBe(tier1);
+    const firstRotationDay = Math.max(0, ...Object.keys(CURATED).map(Number)) + 1;
+    for (const tier of [1, 2, 3] as const) {
+      const size = CATALOG.filter((s) => s.tier === tier).length;
+      const ids = [];
+      for (let day = firstRotationDay; day <= size; day++) ids.push(slateForDay(day, CATALOG, {})[tier - 1].id);
+      expect(new Set(ids).size).toBe(ids.length);
+    }
   });
 
-  it('catalog ids are unique', () => {
+  it('keeps frozen curated slates', () => {
+    expect(slateForDay(1, CATALOG, {}).map((s) => s.id)).toEqual(['uptown-funk', 'beat-it', 'teardrop']);
+    for (const ids of Object.values(CURATED)) {
+      ids.forEach((id) => expect(CATALOG.some((s) => s.id === id)).toBe(true));
+    }
+  });
+
+  it('catalog ids and songs are unique', () => {
     expect(new Set(CATALOG.map((s) => s.id)).size).toBe(CATALOG.length);
+    const keys = CATALOG.map((s) => `${s.artist}::${s.title}`.toLowerCase());
+    expect(new Set(keys).size).toBe(CATALOG.length);
+  });
+
+  it('catalog entries are sane', () => {
+    for (const s of CATALOG) {
+      expect(s.id).toMatch(/^[a-z0-9]+(-[a-z0-9]+)*$/);
+      expect(s.bpm).toBeGreaterThanOrEqual(60);
+      expect(s.bpm).toBeLessThanOrEqual(200);
+      expect([1, 2, 3]).toContain(s.tier);
+    }
+    for (const tier of [1, 2, 3]) expect(CATALOG.filter((s) => s.tier === tier).length).toBeGreaterThanOrEqual(50);
   });
 });
 

@@ -11,7 +11,7 @@ export interface DayState {
 }
 
 export interface DayResult {
-  accuracy: number | null; // mean over attempted songs; null if all skipped
+  accuracy: number | null; // mean of all 3 songs (skips = 0); null only in older saved history
   known: number;
 }
 
