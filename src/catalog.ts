@@ -7,8 +7,8 @@ export interface Song {
   /** Canonical quarter-note BPM. */
   bpm: number;
   /** How the groove commonly feels; half/double-time answers are accepted for every song. */
-  feel: 'straight' | 'half-time' | 'double-time' | 'odd-meter';
-  meter: string;
+  feel?: 'straight' | 'half-time' | 'double-time' | 'odd-meter';
+  meter?: string;
   /** 1 = widely known staple, 2 = trickier pulse / half-double feel, 3 = curveball or deeper cut. */
   tier: Tier;
 }

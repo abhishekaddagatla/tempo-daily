@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { analyzeTaps, scoreTempo, usableIntervals } from '../src/tempo';
-import { dayNumber, EPOCH_UTC, msUntilRollover, slateForDay } from '../src/daily';
+import { dateKey, dayNumber, msUntilRollover, slateForDay } from '../src/daily';
 import { CATALOG } from '../src/catalog';
 import { computeStats } from '../src/storage';
 
@@ -60,11 +60,25 @@ describe('scoreTempo', () => {
 });
 
 describe('daily slate', () => {
-  it('day 1 starts at the epoch and rolls over at UTC midnight', () => {
-    expect(dayNumber(EPOCH_UTC)).toBe(1);
-    expect(dayNumber(EPOCH_UTC + 86_399_999)).toBe(1);
-    expect(dayNumber(EPOCH_UTC + 86_400_000)).toBe(2);
-    expect(msUntilRollover(EPOCH_UTC + 3_600_000)).toBe(23 * 3_600_000);
+  it('day number follows the local calendar date', () => {
+    expect(dayNumber(new Date(2026, 10, 29, 0, 0))).toBe(1);
+    expect(dayNumber(new Date(2026, 10, 29, 23, 59))).toBe(1);
+    expect(dayNumber(new Date(2026, 10, 30, 0, 0))).toBe(2);
+    expect(dayNumber(new Date(2027, 2, 15, 12, 0))).toBe(107); // across a DST change
+    expect(dateKey(2)).toBe('2026-11-30');
+    expect(msUntilRollover(new Date(2026, 10, 29, 23, 0))).toBe(3_600_000);
+  });
+
+  it('prefers a published schedule entry, sorted by tier', () => {
+    const published = {
+      '2026-11-30': [
+        { title: 'C', artist: 'Z', bpm: 90, tier: 3 as const },
+        { title: 'A', artist: 'X', bpm: 120, tier: 1 as const },
+        { title: 'B', artist: 'Y', bpm: 150, tier: 2 as const },
+      ],
+    };
+    expect(slateForDay(2, CATALOG, published).map((s) => s.title)).toEqual(['A', 'B', 'C']);
+    expect(slateForDay(3, CATALOG, published)[0].tier).toBe(1); // falls back to rotation
   });
 
   it('is deterministic and tiered', () => {

@@ -205,7 +205,7 @@ function revealPanel(song: Song, i: number): string {
     ${songHeader(song, i)}
     ${body}
     ${trueOnly}
-    <div class="meta">${song.meter} · ${song.feel}</div>
+    ${song.meter || song.feel ? `<div class="meta">${[song.meter, song.feel].filter(Boolean).join(' · ')}</div>` : ''}
     <div class="actions">
       <button class="btn" id="click">${click.playing ? 'Stop click' : 'Play click'}</button>
       <button class="btn primary" id="next">${firstPending() === null ? 'See results' : 'Next track'}</button>
@@ -271,7 +271,7 @@ function render() {
       ${allDone() ? `<button class="chip results ${active === -1 ? 'current' : ''}" data-select="-1"><span class="chip-mark">★</span><span class="chip-label">Results</span></button>` : ''}
     </nav>
     <main>${main}</main>
-    <footer>No audio. No spoilers. Just your internal clock.</footer>
+    <footer>No audio. No spoilers. Just your internal clock.<br />Tempo data by <a href="https://getsongbpm.com" target="_blank" rel="noopener">GetSongBPM</a> — blame them for odd BPMs.</footer>
     ${toast ? `<div class="toast">${toast}</div>` : ''}
   `;
   bind();

@@ -173,7 +173,8 @@ main { flex: 1; }
 .countdown { margin-top: 18px; font-size: 13px; color: var(--muted); }
 .countdown span { font-variant-numeric: tabular-nums; color: var(--text); font-weight: 600; }
 
-footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 20px; }
+footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 20px; line-height: 1.7; }
+footer a { color: inherit; }
 .toast {
   position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%);
   background: var(--text); color: var(--bg);
