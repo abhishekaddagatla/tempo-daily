@@ -271,7 +271,6 @@ function render() {
       ${allDone() ? `<button class="chip results ${active === -1 ? 'current' : ''}" data-select="-1"><span class="chip-mark">★</span><span class="chip-label">Results</span></button>` : ''}
     </nav>
     <main>${main}</main>
-    <footer>No audio. No spoilers. Just your internal clock.<br />Tempo data by <a href="https://getsongbpm.com" target="_blank" rel="noopener">GetSongBPM</a> — blame them for odd BPMs.</footer>
     ${toast ? `<div class="toast">${toast}</div>` : ''}
   `;
   bind();
