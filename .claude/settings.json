@@ -1,0 +1,14 @@
+{
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "echo '{\"hookSpecificOutput\":{\"hookEventName\":\"UserPromptSubmit\",\"additionalContext\":\"Reminder (tempo-daily): when you finish this task, update CLAUDE.md (Status, Open items, Decisions, Session log) to reflect any changes, decisions, or new context from this prompt. Skip only if nothing changed.\"}}'"
+          }
+        ]
+      }
+    ]
+  }
+}
